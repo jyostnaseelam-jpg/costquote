@@ -3,8 +3,9 @@
 Design: 5 prompt templates x 2 effort levels x N inputs (default 20, so 200 calls).
 In each template/effort group, the first half of the calls teach CostQuote (learn phase);
 the second half are forecast without further learning and then run (test phase).
-Every test forecast is compared with a naive baseline: counted input plus the average output
-length of all learn-phase calls on the model, the way simple cost calculators work.
+Every test forecast is compared with two baselines, both using counted input: a naive one (average
+output length of all learn-phase calls on the model, the way simple cost calculators work) and a
+per-prompt one (average output length of learn-phase calls with the same prompt and effort level).
 
 Usage:
     export ANTHROPIC_API_KEY=...
@@ -14,6 +15,7 @@ Usage:
 Safe to stop and rerun with the same --out: finished calls are kept and skipped.
 Rates default to claude-haiku-5-5 list prices (USD per 1M tokens), checked Dec 15, 2026 on
 https://platform.claude.com/docs/en/about-claude/pricing. Re-check before running.
+For claude-sonnet-5-5 pass --rates 2,10,0.10,2.5 (same page, same date).
 """
 
 from __future__ import annotations
@@ -70,6 +72,11 @@ QUESTIONS = [
     "Who approves international trips and when?", "Can I keep loyalty points?",
     "What is the daily meal limit?", "Can I pay for my own upgrade?",
     "What is the hotel cap outside major cities?", "Is a receipt needed for meals?",
+    "Can I book premium economy for a five-hour flight?", "Who keeps airline miles from work trips?",
+    "Is a taxi allowed if a train serves the city?", "How far ahead must I request a trip to Tokyo?",
+    "What happens if I file expenses after 40 days?", "Can I expense a 260 dollar hotel in Chicago?",
+    "Do I need receipts for a 30 dollar lunch?", "Can I upgrade to business class with my own money?",
+    "Is a hotel in a small town capped at 220 dollars?", "Who approves a rental car?",
 ]
 
 
@@ -86,7 +93,7 @@ def make_inputs(template: str, n: int, rng: random.Random) -> list[str]:
         elif template == "summarize":
             out.append(" ".join(rng.sample(SENTENCES, rng.randint(3, 9))))
         elif template == "qa":
-            out.append(QUESTIONS[i % len(QUESTIONS)])
+            out.append(QUESTIONS[(i + rng.randrange(len(QUESTIONS))) % len(QUESTIONS)])
         elif template == "reasoning":
             a, b, c = rng.randint(120, 900), rng.randint(3, 12), rng.randint(2, 9)
             out.append(f"A warehouse holds {a} boxes. Each day {b} trucks each take {c} boxes, and every third "
@@ -219,16 +226,22 @@ def main(argv=None) -> None:
     # Naive baseline: counted input + average learn-phase output on this model, all at list prices.
     learn = [r["attributes"] for r in done.values() if r["phase"] == "learn"]
     avg_out = sum(a["gen_ai.usage.output_tokens"] for a in learn) / len(learn) if learn else 0
+    group_out: dict[tuple, list[int]] = {}
+    for r in done.values():
+        if r["phase"] == "learn":
+            group_out.setdefault((r["template"], r["effort"]), []).append(r["attributes"]["gen_ai.usage.output_tokens"])
     rows = []
     for r in done.values():
         if r["phase"] != "test":
             continue
         a = r["attributes"]
         naive = price_usage(UsageRecord(a["costquote.input_tokens"], round(avg_out)), rates)
+        outs = group_out.get((r["template"], r["effort"]), [avg_out])
+        prompt_mean = price_usage(UsageRecord(a["costquote.input_tokens"], round(sum(outs) / len(outs))), rates)
         rows.append(dict(template=r["template"], effort=r["effort"], actual_cost=a["costquote.actual_cost"],
                          low=a.get("costquote.cost.low", a.get("costquote.cost.p10")), p50=a["costquote.cost.p50"],
                          high=a.get("costquote.cost.high", a.get("costquote.cost.p90")),
-                         naive_cost=naive, basis=a["costquote.basis"]))
+                         naive_cost=naive, prompt_mean_cost=prompt_mean, basis=a["costquote.basis"]))
     if not rows:
         print("No test-phase calls yet.")
         return

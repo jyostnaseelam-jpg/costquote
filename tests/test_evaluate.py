@@ -26,3 +26,11 @@ def test_summary_groups_and_overall():
     assert a["interval_coverage"] == pytest.approx(50.0)
     assert s[-1]["n"] == 3
     assert "| template |" in to_markdown(s)
+
+
+def test_summary_includes_prompt_mean_and_width_when_present():
+    r = row("a", "low", 100, 80, 100, 120, 50)
+    r["prompt_mean_cost"] = 90
+    s = summarize([r])
+    assert s[0]["prompt_mean_median_ape"] == pytest.approx(10.0)
+    assert s[0]["interval_width_pct"] == 40

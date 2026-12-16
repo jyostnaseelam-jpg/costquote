@@ -35,8 +35,11 @@ def summarize(rows: list[dict], group_by=("template", "effort")) -> list[dict]:
             "n": len(rs),
             "costquote_median_ape": round(median(ape(r["p50"], r["actual_cost"]) for r in rs), 1),
             "naive_median_ape": round(median(ape(r["naive_cost"], r["actual_cost"]) for r in rs), 1),
+            **({"prompt_mean_median_ape": round(median(ape(r["prompt_mean_cost"], r["actual_cost"]) for r in rs), 1)}
+               if all("prompt_mean_cost" in r for r in rs) else {}),
             "interval_coverage": round(100 * sum(r["low"] <= r["actual_cost"] <= r["high"] for r in rs) / len(rs), 1),
             "costquote_bias": round(median(signed_pct(r["p50"], r["actual_cost"]) for r in rs), 1),
+            "interval_width_pct": round(median((r["high"] - r["low"]) / r["p50"] * 100 if r["p50"] else 0 for r in rs)),
         })
     return out
 
