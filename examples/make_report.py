@@ -185,7 +185,7 @@ def figures(results: dict[str, dict]) -> None:
 
     (DOCS / "figures").mkdir(parents=True, exist_ok=True)
     dot_plot(DOCS / "figures" / "coverage.png",
-             "Intervals held overall; word problems at low effort fell short",
+             "Intervals held overall; math word problems at low effort fell short",
              "Share of 20 test calls per group whose actual cost fell inside CostQuote's interval (Experiment 2)",
              lambda r, g: r["groups"][g]["coverage"], 105, ref=81, ref_label="nominal 81%")
     dot_plot(DOCS / "figures" / "reasoning.png",

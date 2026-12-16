@@ -7,7 +7,7 @@ All numbers on this page come from [`results-tables.md`](results-tables.md), whi
 ## What was tested
 
 1. **Can input be known before a call?** Anthropic's free token-counting endpoint was compared with billed input in 6 scenarios: short prompt, system prompt, cache write, cache hit, tools and adaptive thinking.
-2. **How accurate are CostQuote's forecasts?** Five prompt types (triage, extraction, summarization, policy QA, multi-step word problems) at two reasoning levels (`low`, `high`). In each group, the first half of the calls taught CostQuote and the second half were forecast with learning frozen, then run.
+2. **How accurate are CostQuote's forecasts?** Five prompt types (triage, extraction, summarization, policy QA, multi-step math word problems, labelled `reasoning` in the charts) at two reasoning levels (`low`, `high`). In each group, the first half of the calls taught CostQuote and the second half were forecast with learning frozen, then run.
 
 | Run | Model | Calls (learn + test) | API cost |
 | --- | --- | --- | --- |
@@ -40,7 +40,7 @@ For a new request, CostQuote counts its input tokens, takes past calls with the 
 
 1. **Input cost is knowable before the call.** The token-counting endpoint matched billed input exactly in all 6 scenarios, including caching, tools and thinking.
 2. **Output cost is not a single number.** At `high`, the same prompt reasoned in some calls and not others: Haiku triage 14 of 40, summarize 12 of 40, QA 9 of 40; Sonnet QA 15 of 40, triage 11 of 40.
-3. **The reasoning level does not determine cost.** Word problems at `low` reasoned in 40 of 40 calls on Haiku and 0 of 40 on Sonnet.
+3. **The reasoning level does not determine cost.** Math word problems at `low` reasoned in 40 of 40 calls on Haiku and 0 of 40 on Sonnet.
 4. **Per-prompt history is what makes forecasts usable.** A global average was off by 136–243%; history grouped by prompt brought the median error to 12–17%.
 5. **Honest intervals are achievable with modest history.** With 20 past calls per prompt, coverage was 86% and 81% against a nominal 81%. In the pilot, plain percentiles of 10 calls covered only 75%; that result led to the change to prediction intervals.
 
@@ -49,7 +49,7 @@ For a new request, CostQuote counts its input tokens, takes past calls with the 
 - **One provider, two models, synthetic prompts.** Five prompt types with short outputs; other providers and production workloads may behave differently.
 - **Cost is list price times reported usage**, not reconciled against invoices.
 - **Caching was tested only in the counting check;** the accuracy experiments had no cache hits.
-- **Learn calls always ran before test calls.** Two groups were cheaper in the test phase than in the learn phase (Haiku word problems at `low`: 50% coverage, 8 of 10 misses below the interval; Sonnet triage at `high`: 60%, reasoning in 10 of 20 learn calls but 1 of 20 test calls). Drift over time cannot be separated from chance in this design.
+- **Learn calls always ran before test calls.** Two groups were cheaper in the test phase than in the learn phase (Haiku math word problems at `low`: 50% coverage, 8 of 10 misses below the interval; Sonnet triage at `high`: 60%, reasoning in 10 of 20 learn calls but 1 of 20 test calls). Drift over time cannot be separated from chance in this design.
 - **The pilot replay is in-sample.** Replaying Experiment 1 with prediction intervals raised coverage from 75% to 88%, but the method was chosen after seeing that data; Experiment 2 is the out-of-sample test.
 
 ## Reproduce
