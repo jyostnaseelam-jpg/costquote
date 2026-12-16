@@ -16,6 +16,7 @@ dependencies = []
 [project.optional-dependencies]
 dev = ["pytest>=8"]
 anthropic = ["anthropic>=2.21"]
+report = ["matplotlib>=3.8"]
 
 [project.urls]
 Homepage = "https://github.com/jyostnaseelam-jpg/costquote"
