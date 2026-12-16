@@ -15,6 +15,7 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+anthropic = ["anthropic>=2.21"]
 
 [project.urls]
 Homepage = "https://github.com/jyostnaseelam-jpg/costquote"

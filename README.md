@@ -4,11 +4,11 @@ Forecast the cost of an LLM call before it runs, and record it next to the actua
 
 OpenTelemetry is standardizing how the **actual** cost of an LLM call is recorded ([semantic-conventions-genai #443](https://github.com/open-telemetry/semantic-conventions-genai/pull/443), [#607](https://github.com/open-telemetry/semantic-conventions-genai/pull/607)). Several tools already compute an **estimate** before a call (provider token-counting APIs, budget gates, cost-based routers), but none records it in telemetry, so nobody can see how good those estimates are. CostQuote produces the estimate as a range and writes it on the same trace as the bill.
 
-> Status: early (v0.1.0). The quote math and data model are done and tested. Provider token counting and learning from saved traces are next.
+> Status: early (v0.1.0). Quote math, data model and Anthropic token counting are done and tested. Learning from saved traces is next.
 
 ## How a quote is made
 
-1. Count input tokens exactly (provider token-counting API).
+1. Count input tokens before the call (provider token-counting API, free; Anthropic documents it as a close estimate).
 2. Find comparable past calls: same provider, model, prompt template and effort level. Fall back to the same model, then to a bound.
 3. Reshape each past call to the new input size, keeping its cache shares and its output and reasoning tokens.
 4. Price each reshaped call with a price card, using disjoint cost classes.
@@ -40,7 +40,7 @@ Attributes use the placeholder namespace `costquote.*` until the OpenTelemetry G
 | --- | --- |
 | `costquote.cost.p10`, `.p50`, `.p90` | Predicted cost range |
 | `costquote.cost.currency` | ISO 4217 currency code |
-| `costquote.input_tokens` | Exact input tokens used for the quote |
+| `costquote.input_tokens` | Input tokens counted before the call |
 | `costquote.output_tokens.p50`, `.p90` | Predicted output tokens, including reasoning |
 | `costquote.reasoning_tokens.p50` | Predicted reasoning tokens |
 | `costquote.basis` | `learned`, `model_fallback` or `bound` |

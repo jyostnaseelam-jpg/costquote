@@ -1,7 +1,7 @@
 """CostQuote data model and quote math.
 
 A quote is a cost forecast made before an LLM call runs. It has three parts:
-  - input tokens: exact, from the provider's token-counting API (or given by the caller)
+  - input tokens: counted before the call by the provider's token-counting API (a close estimate)
   - output and reasoning tokens: a range learned from past calls with the same profile key
   - cost: a range, computed by pricing each past call's usage shape at the current input size
 
@@ -75,7 +75,7 @@ class UsageRecord:
 @dataclass(frozen=True)
 class QuoteRequest:
     key: ProfileKey
-    input_tokens: int                 # exact count for this request
+    input_tokens: int                 # counted input for this request
     max_output_tokens: int            # the request's output cap; bounds the worst case
 
 
@@ -201,7 +201,7 @@ def quote_attributes(q: Quote) -> dict:
         f"{n}.cost.p50": q.cost.p50,
         f"{n}.cost.p90": q.cost.p90,
         f"{n}.cost.currency": q.currency,
-        f"{n}.input_tokens": q.input_tokens,
+        f"{n}.input_tokens": q.input_tokens,  # counted, not billed
         f"{n}.output_tokens.p50": q.output_tokens.p50,
         f"{n}.output_tokens.p90": q.output_tokens.p90,
         f"{n}.reasoning_tokens.p50": q.reasoning_tokens.p50,
