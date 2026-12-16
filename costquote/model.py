@@ -86,9 +86,9 @@ class QuoteRequest:
 
 @dataclass(frozen=True)
 class Range:
-    p10: float
-    p50: float
-    p90: float
+    low: float     # lower end of the prediction interval
+    p50: float     # median
+    high: float    # upper end of the prediction interval
 
 
 @dataclass(frozen=True)
@@ -102,6 +102,8 @@ class Quote:
     basis: str                        # "learned", "model_fallback" or "bound"
     samples: int
     price_version: str
+    reasoning_probability: float = 0.0  # share of comparable past calls that used reasoning tokens
+    interval_coverage: float = 0.0      # nominal coverage of [cost.low, cost.high]
     estimator: str = f"{ESTIMATOR_NAME}/{ESTIMATOR_VERSION}"
 
 
@@ -120,8 +122,28 @@ def quantile(values: list[float], q: float) -> float:
     return xs[lo] + (xs[hi] - xs[lo]) * (pos - lo)
 
 
-def to_range(values: list[float]) -> Range:
-    return Range(quantile(values, 0.10), quantile(values, 0.50), quantile(values, 0.90))
+def to_range(values: list[float], coverage: float = 0.8) -> Range:
+    """Median plus a distribution-free prediction interval for the next value.
+
+    For n past values sorted x1..xn, [x_k, x_(n+1-k)] contains a new value with probability
+    (n + 1 - 2k) / (n + 1) when calls are exchangeable. k is the largest value that still reaches
+    the target coverage; with too few samples the interval is [min, max] and covers less.
+    Plain percentiles of a small sample are too narrow, which is why this is used instead.
+    """
+    xs = sorted(values)
+    n = len(xs)
+    k = math.floor((n + 1) * (1 - coverage) / 2)
+    if k < 1:
+        low, high = xs[0], xs[-1]
+    else:
+        low, high = xs[k - 1], xs[n - k]
+    return Range(low, quantile(xs, 0.50), high)
+
+
+def interval_coverage(n: int, coverage: float = 0.8) -> float:
+    """Nominal coverage actually achieved by to_range for n samples."""
+    k = max(1, math.floor((n + 1) * (1 - coverage) / 2)) if n >= 1 else 0
+    return (n + 1 - 2 * k) / (n + 1) if n else 0.0
 
 
 def price_usage(u: UsageRecord, r: Rates) -> float:
@@ -173,7 +195,7 @@ def make_quote(req: QuoteRequest, store: ProfileStore, rates: Rates) -> Quote:
         zero = Range(0, 0, 0)
         cap = Range(0, req.max_output_tokens / 2, req.max_output_tokens)
         return Quote(req.key, req.input_tokens, cap, zero, Range(low, (low + high) / 2, high),
-                     rates.currency, basis, 0, rates.version)
+                     rates.currency, basis, 0, rates.version, 0.0, 1.0)
     shaped = [rescale(u, req.input_tokens) for u in history]
     return Quote(
         key=req.key,
@@ -185,6 +207,8 @@ def make_quote(req: QuoteRequest, store: ProfileStore, rates: Rates) -> Quote:
         basis=basis,
         samples=len(history),
         price_version=rates.version,
+        reasoning_probability=sum(u.reasoning_tokens > 0 for u in history) / len(history),
+        interval_coverage=round(interval_coverage(len(history)), 3),
     )
 
 
@@ -197,14 +221,16 @@ def quote_attributes(q: Quote) -> dict:
     """Span attributes for a quote, in the placeholder namespace. Never writes gen_ai.* keys."""
     n = NAMESPACE
     return {
-        f"{n}.cost.p10": q.cost.p10,
+        f"{n}.cost.low": q.cost.low,
         f"{n}.cost.p50": q.cost.p50,
-        f"{n}.cost.p90": q.cost.p90,
+        f"{n}.cost.high": q.cost.high,
+        f"{n}.cost.interval_coverage": q.interval_coverage,
         f"{n}.cost.currency": q.currency,
         f"{n}.input_tokens": q.input_tokens,  # counted, not billed
         f"{n}.output_tokens.p50": q.output_tokens.p50,
-        f"{n}.output_tokens.p90": q.output_tokens.p90,
+        f"{n}.output_tokens.high": q.output_tokens.high,
         f"{n}.reasoning_tokens.p50": q.reasoning_tokens.p50,
+        f"{n}.reasoning.probability": q.reasoning_probability,
         f"{n}.basis": q.basis,
         f"{n}.samples": q.samples,
         f"{n}.price_version": q.price_version,
@@ -216,10 +242,10 @@ def quote_attributes(q: Quote) -> dict:
 class Calibration:
     actual_cost: float
     error_ratio: float      # (actual - p50) / actual; positive means the quote was too low
-    in_range: bool          # actual within [p10, p90]
+    in_range: bool          # actual within [cost.low, cost.high]
 
 
 def calibrate(q: Quote, actual: UsageRecord, rates: Rates) -> Calibration:
     cost = price_usage(actual, rates)
     err = (cost - q.cost.p50) / cost if cost else 0.0
-    return Calibration(cost, err, q.cost.p10 <= cost <= q.cost.p90)
+    return Calibration(cost, err, q.cost.low <= cost <= q.cost.high)

@@ -2,7 +2,7 @@
 
 Metrics per group (and overall):
   median APE   median absolute percentage error of a point forecast against actual cost
-  coverage     share of calls whose actual cost fell inside the P10-P90 range
+  coverage     share of calls whose actual cost fell inside the forecast interval [low, high]
   bias         median signed error, positive when forecasts were too low
 """
 
@@ -21,7 +21,7 @@ def signed_pct(predicted: float, actual: float) -> float:
 
 
 def summarize(rows: list[dict], group_by=("template", "effort")) -> list[dict]:
-    """rows need: actual_cost, p10, p50, p90, naive_cost, plus the group_by fields."""
+    """rows need: actual_cost, low, p50, high, naive_cost, plus the group_by fields."""
     groups: dict[tuple, list[dict]] = defaultdict(list)
     for r in rows:
         groups[tuple(r[g] for g in group_by)].append(r)
@@ -35,7 +35,7 @@ def summarize(rows: list[dict], group_by=("template", "effort")) -> list[dict]:
             "n": len(rs),
             "costquote_median_ape": round(median(ape(r["p50"], r["actual_cost"]) for r in rs), 1),
             "naive_median_ape": round(median(ape(r["naive_cost"], r["actual_cost"]) for r in rs), 1),
-            "coverage_p10_p90": round(100 * sum(r["p10"] <= r["actual_cost"] <= r["p90"] for r in rs) / len(rs), 1),
+            "interval_coverage": round(100 * sum(r["low"] <= r["actual_cost"] <= r["high"] for r in rs) / len(rs), 1),
             "costquote_bias": round(median(signed_pct(r["p50"], r["actual_cost"]) for r in rs), 1),
         })
     return out

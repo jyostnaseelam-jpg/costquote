@@ -12,7 +12,7 @@ OpenTelemetry is standardizing how the **actual** cost of an LLM call is recorde
 2. Find comparable past calls: same provider, model, prompt template and effort level. Fall back to the same model, then to a bound.
 3. Reshape each past call to the new input size, keeping its cache shares and its output and reasoning tokens.
 4. Price each reshaped call with a price card, using disjoint cost classes.
-5. Report the 10th, 50th and 90th percentile cost.
+5. Report the median cost and an 80% prediction interval built from ranked past calls (distribution-free; honest even with few samples), plus the share of past calls that used reasoning.
 6. After the call, compare the actual cost with the quote and add the call to history.
 
 ## Example
@@ -28,7 +28,7 @@ for out in [100, 120, 140, 160, 500]:          # past calls for this template
     store.add(key, UsageRecord(input_tokens=400, output_tokens=out))
 
 quote = make_quote(QuoteRequest(key, input_tokens=1000, max_output_tokens=2000), store, rates)
-print(quote.cost)                 # Range(p10=..., p50=..., p90=...)
+print(quote.cost)                 # Range(low=..., p50=..., high=...)
 print(quote_attributes(quote))    # span attributes under costquote.*
 ```
 
@@ -38,11 +38,13 @@ Attributes use the placeholder namespace `costquote.*` until the OpenTelemetry G
 
 | Attribute | Meaning |
 | --- | --- |
-| `costquote.cost.p10`, `.p50`, `.p90` | Predicted cost range |
+| `costquote.cost.low`, `.p50`, `.high` | Predicted cost: median and prediction interval |
+| `costquote.cost.interval_coverage` | Nominal coverage of the interval for the samples available |
 | `costquote.cost.currency` | ISO 4217 currency code |
 | `costquote.input_tokens` | Input tokens counted before the call |
-| `costquote.output_tokens.p50`, `.p90` | Predicted output tokens, including reasoning |
+| `costquote.output_tokens.p50`, `.high` | Predicted output tokens, including reasoning |
 | `costquote.reasoning_tokens.p50` | Predicted reasoning tokens |
+| `costquote.reasoning.probability` | Share of comparable past calls that used reasoning |
 | `costquote.basis` | `learned`, `model_fallback` or `bound` |
 | `costquote.samples` | Past calls behind the quote |
 | `costquote.price_version` | Price card version |

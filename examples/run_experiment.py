@@ -226,7 +226,8 @@ def main(argv=None) -> None:
         a = r["attributes"]
         naive = price_usage(UsageRecord(a["costquote.input_tokens"], round(avg_out)), rates)
         rows.append(dict(template=r["template"], effort=r["effort"], actual_cost=a["costquote.actual_cost"],
-                         p10=a["costquote.cost.p10"], p50=a["costquote.cost.p50"], p90=a["costquote.cost.p90"],
+                         low=a.get("costquote.cost.low", a.get("costquote.cost.p10")), p50=a["costquote.cost.p50"],
+                         high=a.get("costquote.cost.high", a.get("costquote.cost.p90")),
                          naive_cost=naive, basis=a["costquote.basis"]))
     if not rows:
         print("No test-phase calls yet.")
