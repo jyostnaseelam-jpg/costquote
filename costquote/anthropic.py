@@ -54,3 +54,20 @@ def usage_record(usage) -> UsageRecord:
         cache_write_tokens=write,
         reasoning_tokens=thinking,
     )
+
+
+def call_with_quote(client, store: ProfileStore, rates: Rates, template_id: str, model: str,
+                    effort: str = "default", **request):
+    """Quote, make the real call, then learn from it.
+
+    Returns (response, span_attributes). The call's usage is added to the store, so the next quote for
+    the same template learns from it. Pass effort as the reasoning level you send (e.g. via output_config).
+    """
+    from .recorder import span_attributes
+
+    q = quote(client, store, rates, template_id, model, effort, **request)
+    response = client.messages.create(model=model, **request)
+    actual = usage_record(response.usage)
+    attrs = span_attributes(q, actual, rates)
+    store.add(q.key, actual)
+    return response, attrs

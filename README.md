@@ -4,7 +4,7 @@ Forecast the cost of an LLM call before it runs, and record it next to the actua
 
 OpenTelemetry is standardizing how the **actual** cost of an LLM call is recorded ([semantic-conventions-genai #443](https://github.com/open-telemetry/semantic-conventions-genai/pull/443), [#607](https://github.com/open-telemetry/semantic-conventions-genai/pull/607)). Several tools already compute an **estimate** before a call (provider token-counting APIs, budget gates, cost-based routers), but none records it in telemetry, so nobody can see how good those estimates are. CostQuote produces the estimate as a range and writes it on the same trace as the bill.
 
-> Status: early (v0.1.0). Quote math, data model and Anthropic token counting are done and tested. Learning from saved traces is next.
+> Status: early (v0.1.0). Quote math, Anthropic token counting, learning from saved traces (standard `gen_ai.*` attributes, including `gen_ai.prompt.name` and `gen_ai.request.reasoning.level`) and a quote-call-learn loop are done and tested. A live accuracy experiment is next.
 
 ## How a quote is made
 
