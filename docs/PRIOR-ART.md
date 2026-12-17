@@ -19,11 +19,24 @@ Tools already compute a cost before a request is sent, but none of them records 
 
 ## Telemetry behaviour of a blocked call
 
-Reported on [issue #865](https://github.com/open-telemetry/semantic-conventions-genai/issues/865) for Pydantic AI 2.82.0: when `cost_limit` blocks a request, the request is never sent, but a chat span is still emitted with error status. An attribute on the inference span could therefore also record the prediction behind a blocked call, at least in that library.
+First reported on [issue #865](https://github.com/open-telemetry/semantic-conventions-genai/issues/865) and reproduced with [`examples/pydantic_ai_blocked_call.py`](../examples/pydantic_ai_blocked_call.py) (Pydantic AI 2.82.0, OpenTelemetry SDK 1.46.1, a stub model priced as `gpt-4o` that counts 1,000,000 input tokens, so a predicted input cost of $2.50). Output: [`results/prior-art/pydantic-ai-2.82.0-blocked-call.json`](../results/prior-art/pydantic-ai-2.82.0-blocked-call.json).
+
+| Chat span | Blocked (`cost_limit` $0.01) | Control (`cost_limit` $100) |
+| --- | --- | --- |
+| Request sent | No | Yes |
+| Status | ERROR | UNSET |
+| `error.type` | Not set | Not set |
+| `gen_ai.request.model`, `gen_ai.provider.name`, `gen_ai.usage.*` | Not set | Set |
+| Where the limit appears | `exception` event of type `pydantic_ai.exceptions.UsageLimitExceeded` | – |
+| Where the $2.50 prediction appears | Only inside the free-text exception message | – |
+
+So the prediction behind a blocked call is not queryable today. An attribute on the inference span would make it so, at least in this library.
 
 ## How to re-check
 
 ```bash
+pip install "pydantic-ai-slim==2.82.0" opentelemetry-sdk && python examples/pydantic_ai_blocked_call.py
+
 pip download --no-deps pydantic-ai-slim==2.82.0 litellm==1.114.0 openai==3.72.0 google-genai==3.11.1 anthropic==2.22.0 -d wheels
 cd wheels && for w in *.whl; do unzip -q -o "$w" -d src; done
 grep -n "lower bound" src/pydantic_ai/_agent_graph.py
