@@ -77,10 +77,13 @@ def analyse(rows: list[dict]) -> dict:
             d["above"].append(actual > hi)
 
     reasoned = defaultdict(lambda: [0, 0])
+    cost_by_reasoning = defaultdict(lambda: {True: [], False: []})
     for r in rows:
         g = (r["template"], r["effort"])
-        reasoned[g][0] += usage_from_attributes(r["attributes"]).reasoning_tokens > 0
+        did_reason = usage_from_attributes(r["attributes"]).reasoning_tokens > 0
+        reasoned[g][0] += did_reason
         reasoned[g][1] += 1
+        cost_by_reasoning[g][did_reason].append(r["attributes"]["costquote.actual_cost"])
 
     return {
         "model": model,
@@ -97,6 +100,9 @@ def analyse(rows: list[dict]) -> dict:
             "width": st.median(v["width"]),
         } for k, v in per_group.items()},
         "reasoned": dict(reasoned),
+        # median cost of calls that reasoned / median cost of calls that did not, where both occur
+        "reasoning_cost_ratio": {g: st.median(v[True]) / st.median(v[False])
+                                 for g, v in cost_by_reasoning.items() if v[True] and v[False]},
     }
 
 
@@ -126,17 +132,19 @@ def tables(results: dict[str, dict]) -> str:
     for label, r in results.items():
         out += ["", f"## {label}: per prompt and effort level", "",
                 "| Prompt | Effort | Test calls | CostQuote median error | Per-prompt average | Global average | "
-                "Coverage | Below / above interval | Width | Calls that reasoned |",
-                "|" + " --- |" * 10]
+                "Coverage | Below / above interval | Width | Calls that reasoned | Cost when reasoning vs not |",
+                "|" + " --- |" * 11]
         for t in TEMPLATES:
             for e in EFFORTS:
                 g = r["groups"].get((t, e))
                 if not g:
                     continue
                 rs, n = r["reasoned"][(t, e)]
+                ratio = r["reasoning_cost_ratio"].get((t, e))
+                ratio_txt = f"{ratio:.1f}×" if ratio else "–"
                 out.append(f"| {t} | {e} | {g['n']} | {g['costquote']:.1f}% | {g['prompt_mean']:.1f}% | "
                            f"{g['naive']:.1f}% | {g['coverage']:.0f}% | {g['below']} / {g['above']} | "
-                           f"{g['width']:.0f}% | {rs} of {n} |")
+                           f"{g['width']:.0f}% | {rs} of {n} | {ratio_txt} |")
     return "\n".join(out) + "\n"
 
 

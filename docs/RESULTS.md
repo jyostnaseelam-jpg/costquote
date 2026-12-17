@@ -39,7 +39,7 @@ For a new request, CostQuote counts its input tokens, takes past calls with the 
 ## Findings
 
 1. **Input cost is knowable before the call.** The token-counting endpoint matched billed input exactly in all 6 scenarios, including caching, tools and thinking.
-2. **Output cost is not a single number.** At `high`, the same prompt reasoned in some calls and not others: Haiku triage 14 of 40, summarize 12 of 40, QA 9 of 40; Sonnet QA 15 of 40, triage 11 of 40.
+2. **Output cost is not a single number.** At `high`, the same prompt reasoned in some calls and not others: Haiku triage 14 of 40, summarize 12 of 40, QA 9 of 40; Sonnet QA 15 of 40, triage 11 of 40. In those groups, the median call that reasoned cost 1.3 to 3.0 times as much as the median call that did not.
 3. **The reasoning level does not determine cost.** Math word problems at `low` reasoned in 40 of 40 calls on Haiku and 0 of 40 on Sonnet.
 4. **Per-prompt history is what makes forecasts usable.** A global average was off by 136–243%; history grouped by prompt brought the median error to 12–17%.
 5. **Honest intervals are achievable with modest history.** With 20 past calls per prompt, coverage was 86% and 81% against a nominal 81%. In the pilot, plain percentiles of 10 calls covered only 75%; that result led to the change to prediction intervals.

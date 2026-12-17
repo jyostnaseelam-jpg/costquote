@@ -4,7 +4,7 @@ Forecast the cost of an LLM call before it runs, and record it next to the actua
 
 OpenTelemetry is standardizing how the **actual** cost of an LLM call is recorded ([semantic-conventions-genai #443](https://github.com/open-telemetry/semantic-conventions-genai/pull/443), [#607](https://github.com/open-telemetry/semantic-conventions-genai/pull/607)). Several tools already compute an **estimate** before a call (provider token-counting APIs, budget gates, cost-based routers), but none records it in telemetry, so nobody can see how good those estimates are. CostQuote produces the estimate as a range and writes it on the same trace as the bill.
 
-> Status: v0.2.0. Tested on about 1,000 live calls across two Anthropic models: 80% cost intervals covered 81–86% of held-out calls. See [docs/RESULTS.md](docs/RESULTS.md).
+> Status: v0.3.0. Tested on about 1,000 live calls across two Anthropic models: 80% cost intervals covered 81–86% of held-out calls. See [docs/RESULTS.md](docs/RESULTS.md).
 
 ## Results at a glance
 
@@ -14,7 +14,7 @@ OpenTelemetry is standardizing how the **actual** cost of an LLM call is recorde
 | CostQuote median error | 13.3% | 11.8% |
 | Global-average baseline, median error | 243% | 136% |
 
-The same prompt sometimes reasons and sometimes does not, so cost must be forecast as a range. Full method, findings and limitations: [docs/RESULTS.md](docs/RESULTS.md).
+The same prompt sometimes reasons and sometimes does not, so cost must be forecast as a range. Full method, findings and limitations: [docs/RESULTS.md](docs/RESULTS.md). What existing tools already predict: [docs/PRIOR-ART.md](docs/PRIOR-ART.md).
 
 ![Interval coverage per prompt and reasoning level](docs/figures/coverage.png)
 
